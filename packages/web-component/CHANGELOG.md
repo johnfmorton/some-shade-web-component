@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
 ### Added
 
 - `srcset` and `sizes` attributes, passed to the inner `<img>` so the browser can pick a file that fits the slot
@@ -108,3 +110,4 @@
 [1.2.0]: https://github.com/johnfmorton/some-shade-web-component/releases/tag/v1.2.0
 [1.2.1]: https://github.com/johnfmorton/some-shade-web-component/releases/tag/v1.2.1
 [1.2.2]: https://github.com/johnfmorton/some-shade-web-component/releases/tag/v1.2.2
+[1.3.0]: https://github.com/johnfmorton/some-shade-web-component/releases/tag/v1.3.0
