@@ -113,6 +113,11 @@ Simulates the early two-strip Technicolor film process with warm and cool dye ch
 | Attribute | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `src` | string | `""` | Image source URL |
+| `srcset` | string | – | Candidate files, as on `<img>` |
+| `sizes` | string | – | Rendered width of the slot, as on `<img>` |
+| `loading` | string | – | `lazy` holds off the download until the element is near the viewport. Set `width` and `height` too, so the layout doesn't shift |
+| `width` | number | – | Image width, used only to reserve space |
+| `height` | number | – | Image height, used only to reserve space |
 | `effect` | string | `"halftone-cmyk"` | Active effect name |
 | `dot-radius` | number | `4` | Dot radius in pixels |
 | `grid-size` | number | `8` | Grid cell size in pixels |

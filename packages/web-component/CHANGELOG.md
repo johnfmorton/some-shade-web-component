@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- `srcset` and `sizes` attributes, passed to the inner `<img>` so the browser can pick a file that fits the slot
+- `loading` attribute: `loading="lazy"` holds off the download until the element is near the viewport
+- `width` and `height` attributes, which reserve the image's space before it loads
+
+### Fixed
+
+- Cross-origin images were downloaded twice, once for the inner `<img>` and once for the WebGL texture. Both now use the same CORS mode, so the browser reuses the first download
+
+### Changed
+
+- An image that can't be loaded with CORS now shows as a plain image, without the effect, instead of a blank space
+
 ## [1.2.2] - 2026-06-10
 
 ### Fixed

@@ -1,4 +1,4 @@
-import { LitElement, html, css, PropertyValues } from 'lit';
+import { LitElement, html, css, nothing, PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { createWebGLContext } from './gl/context.js';
 import { createProgram, setUniforms, type ProgramInfo } from './gl/program.js';
@@ -81,6 +81,15 @@ export class SomeShadeImage extends LitElement {
   `;
 
   @property() src = '';
+  /** Passed to the inner <img>, so the browser can pick a file that fits. */
+  @property() srcset?: string;
+  @property() sizes?: string;
+  /** Set to "lazy" to hold off the download until the element is near the
+   *  viewport. Pair it with width and height so the space is reserved. */
+  @property() loading?: 'eager' | 'lazy';
+  /** The image's own dimensions. They only set the aspect ratio. */
+  @property({ type: Number }) width?: number;
+  @property({ type: Number }) height?: number;
   @property() effect = 'halftone-cmyk';
   @property({ type: Number, attribute: 'dot-radius' }) dotRadius = 4;
   @property({ type: Number, attribute: 'grid-size' }) gridSize = 8;
@@ -108,18 +117,44 @@ export class SomeShadeImage extends LitElement {
   @property({ type: Number, attribute: 'reference-width' }) referenceWidth = 1024;
   @state() private _webglAvailable = true;
   @state() private _snapshotReady = false;
+  @state() private _loadFailed = false;
 
   private _image: HTMLImageElement | null = null;
   private _observer: IntersectionObserver | null = null;
   private _visible = false;
   private _needsRender = false;
+  private _requestedSrc = '';
 
   override render() {
-    if (!this._webglAvailable) {
-      return html`<img src=${this.src} alt="" />`;
+    // src comes last in both: the attributes before it decide how, when and
+    // which file the browser fetches.
+    if (!this._webglAvailable || this._loadFailed) {
+      return html`<img
+        alt=""
+        width=${this.width ?? nothing}
+        height=${this.height ?? nothing}
+        loading=${this.loading ?? nothing}
+        sizes=${this.sizes ?? nothing}
+        srcset=${this.srcset ?? nothing}
+        src=${this.src}
+      />`;
     }
+    // crossorigin matches the texture request in _loadImage, so the browser
+    // reuses this download instead of fetching the file a second time.
     return html`
-      <img class="base" src=${this.src} alt="" />
+      <img
+        class="base"
+        alt=""
+        crossorigin="anonymous"
+        width=${this.width ?? nothing}
+        height=${this.height ?? nothing}
+        loading=${this.loading ?? nothing}
+        @load=${this._onBaseLoad}
+        @error=${this._onBaseError}
+        sizes=${this.sizes ?? nothing}
+        srcset=${this.srcset ?? nothing}
+        src=${this.src}
+      />
       <canvas
         class="snapshot${this._snapshotReady ? ' ready' : ''}"
       ></canvas>
@@ -148,12 +183,16 @@ export class SomeShadeImage extends LitElement {
     this._observer.observe(this);
   }
 
-  override updated(changed: PropertyValues): void {
-    if (changed.has('src') && this.src) {
-      this._loadImage(this.src);
-      return;
+  override willUpdate(changed: PropertyValues): void {
+    if (changed.has('src') || changed.has('srcset')) {
+      // Forget the old image; the base <img> reports the new one on load.
+      this._image = null;
+      this._requestedSrc = '';
+      this._loadFailed = false;
     }
+  }
 
+  override updated(changed: PropertyValues): void {
     if (!this._image) return;
 
     const needsRender = [...changed.keys()].some((k) =>
@@ -174,10 +213,31 @@ export class SomeShadeImage extends LitElement {
   // Image loading
   // ---------------------------------------------------------------------------
 
+  /** Fires again if the browser switches to another srcset candidate. */
+  private _onBaseLoad(event: Event): void {
+    const base = event.currentTarget as HTMLImageElement;
+    this._loadImage(base.currentSrc || base.src);
+  }
+
+  /** Without CORS access there is no texture, so show the plain image. */
+  private _onBaseError(): void {
+    if (!this.src) return;
+    console.warn(`[some-shade] Failed to load image: ${this.src}`);
+    this._loadFailed = true;
+  }
+
+  /**
+   * Loads the file the base <img> settled on as the texture source. It's a
+   * separate Image because srcset makes the base's naturalWidth report CSS
+   * pixels, and the renderer needs the file's real width.
+   */
   private _loadImage(src: string): void {
+    this._requestedSrc = src;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      // A newer image was asked for while this one loaded.
+      if (this._requestedSrc !== src) return;
       this._image = img;
       this._scheduleRender();
     };
